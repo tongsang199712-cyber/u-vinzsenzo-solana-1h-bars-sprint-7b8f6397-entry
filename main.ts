@@ -61,9 +61,13 @@ let bar0Done = false;
 
 function priceOf(state: BarsState, symbol: string): number | null {
   const c = state.close(symbol);
-  if (c === null) return null;
+  if (c === null || c <= 0n) return null;
   const s = state.hello.symbols.find((x) => x.symbol === symbol)!;
-  return Number(c) / 10 ** s.price_scale;
+  const v = Number(c) / 10 ** s.price_scale;
+  // A zero, negative, or non-finite close must never reach the
+  // log-return scoring below: treat it as a missing bar so the
+  // asset simply sits this bar out instead of poisoning scores.
+  return Number.isFinite(v) && v > 0 ? v : null;
 }
 
 function hist(symbol: string): (number | null)[] {
@@ -75,7 +79,7 @@ function closeAt(symbol: string, idx: number): { v: number; i: number } | null {
   const h = hist(symbol);
   for (let i = Math.min(idx, h.length - 1); i >= 0; i--) {
     const v = h[i];
-    if (v !== null && v !== undefined) return { v, i };
+    if (v !== null && v !== undefined && Number.isFinite(v) && v > 0) return { v, i };
   }
   return null;
 }
